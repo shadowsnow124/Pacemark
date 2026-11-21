@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pacemark</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span class="title">Pacemark</span>
+      <span class="plan" id="plan" hidden></span>
+    </div>
+    <div class="actions">
+      <button class="icon" id="refresh" title="Refresh">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      </button>
+      <button class="icon" id="full" title="Open as page">
+        <svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
+      </button>
+      <button class="icon" id="gear" title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="banner" id="err" hidden></div>
+
+  <main id="main">
+    <div class="skeleton" id="skeleton">
+      <div class="sk-ring"></div><div class="sk-ring"></div>
+    </div>
+    <section class="gauges" id="gauges"></section>
+    <section class="others" id="others"></section>
+    <section class="extra" id="extra"></section>
+  </main>
+
+  <footer>
+    <span id="updated">—</span>
+    <span class="live" id="live"><i></i>live</span>
+  </footer>
+
+  <aside class="panel" id="panel" aria-hidden="true">
+    <div class="panel-head">
+      <span>Settings</span>
+      <button class="icon" id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <label>Account <select id="org"></select></label>
+    <label>Badge shows <select id="badgeKey">
+      <option value="five_hour">Session %</option>
+      <option value="seven_day">Weekly %</option>
+    </select></label>
+    <label>Refresh <select id="interval">
+      <option value="0.5">every 30 s</option>
+      <option value="1">every 1 min</option>
+      <option value="5">every 5 min</option>
+      <option value="15">every 15 min</option>
+    </select></label>
+    <label class="switch">Alerts at 80% &amp; 95%
+      <input type="checkbox" id="notify"><span class="track"><span class="knob"></span></span>
+    </label>
+    <label class="switch">Animations
+      <input type="checkbox" id="anim"><span class="track"><span class="knob"></span></span>
+    </label>
+    <details id="rawBox">
+      <summary>Raw data</summary>
+      <table><tbody id="rawTable"></tbody></table>
+    </details>
+  </aside>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>
