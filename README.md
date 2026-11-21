@@ -33,7 +33,7 @@ The extension isn't on the Chrome Web Store, so you load it manually. It takes a
 
 1. **Download** this repo: click **Code → Download ZIP** and unzip it, or:
    ```bash
-   git clone https://github.com/<your-username>/pacemark.git
+   git clone https://github.com/shadowsnow124/pacemark.git
    ```
 2. Open your browser's extensions page:
    | Browser | Address |
