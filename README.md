@@ -107,7 +107,3 @@ Plain HTML/CSS/JS with no build step and no dependencies.
 ## Disclaimer
 
 This is an unofficial, community project and is **not affiliated with or endorsed by Anthropic**. It relies on an undocumented endpoint that claude.ai uses internally, which may change or stop working at any time. "Claude" is a trademark of Anthropic.
-
-## License
-
-[MIT](LICENSE)
