@@ -24,6 +24,7 @@ No copy-pasting and no API keys. It uses the login you already have in your brow
 - **Auto-refresh** every 30 s, 1, 5 or 15 min, plus a manual refresh button.
 - **Full-page view** (⤢) if you want it bigger.
 - **Plan-aware**: only shows the limits your plan actually has (Pro, Max, Team…). Extra-usage credits appear if you have them turned on.
+- **Update notice**: tells you when a newer version is on GitHub. Can be turned off in Settings.
 - **Multiple accounts**: switch between orgs (e.g. personal + Team) in Settings.
 - **Smooth, cheap animations** that only run when values change. They can be turned off, and they respect your OS "reduce motion" setting.
 
@@ -50,7 +51,14 @@ The badge fills in within a few seconds.
 
 ### Updating
 
-Pull or download the new version into the same folder, then click the **↻ reload** icon on the extension's card in the extensions page.
+The popup shows a notice when a newer version is available. To install it:
+
+1. **Get the new files**: run `git pull` in the folder, or download the ZIP again and replace the files in the **same folder**.
+2. Open your browser's extensions page and click the **↻ reload** icon on Pacemark's card.
+
+Your settings are kept.
+
+**Publishing a new version** (maintainers): raise `version` in `manifest.json` and push to `main`. Installed copies check once a day and show the notice. Without a higher version number, nobody is notified.
 
 ## How it works
 
@@ -61,13 +69,16 @@ The extension asks claude.ai for the same data its own **Settings → Usage** pa
 | `GET https://claude.ai/api/organizations` | Find your account/org ID |
 | `GET https://claude.ai/api/organizations/<id>/usage` | Session, weekly and extra-usage numbers |
 
-A background service worker repeats this on a timer (using `chrome.alarms`), stores the result locally, and updates the badge. The popup reads that stored result, so it opens instantly.
+Once a day it also reads the version number from this repo's public [`manifest.json`](https://raw.githubusercontent.com/shadowsnow124/pacemark/main/manifest.json) on GitHub, for the update notice.
+
+A background service worker refreshes your usage on a timer (using `chrome.alarms`), stores the result locally, and updates the badge. The popup reads that stored result, so it opens instantly.
 
 Usage is reported as a **percentage of each limit** with a reset time. Anthropic doesn't publish the token counts behind those percentages, so the extension doesn't show them either.
 
 ## Privacy
 
-- It only talks to **claude.ai**. There are no analytics, no tracking and no third-party servers.
+- Your usage is only ever requested from **claude.ai**. There are no analytics and no tracking.
+- The only other request is the daily update check to **GitHub**. It sends no cookies, account details or usage data, though GitHub sees your IP address, as with any web request. Turn it off in Settings → **Check for updates**.
 - Your usage data is stored **only in your browser's local extension storage**.
 - It never reads your chats. It only requests the usage endpoints above.
 

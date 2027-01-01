@@ -27,6 +27,7 @@
   </header>
 
   <div class="banner" id="err" hidden></div>
+  <div class="banner info" id="update" hidden>Version <b id="latest"></b> is available. <a href="https://github.com/shadowsnow124/pacemark#updating" target="_blank">How to update</a></div>
 
   <main id="main">
     <div class="skeleton" id="skeleton">
@@ -39,7 +40,7 @@
 
   <footer>
     <span id="updated">—</span>
-    <span class="live" id="live"><i></i>live</span>
+    <span class="live stale" id="live"><i></i><span id="liveText">loading</span></span>
   </footer>
 
   <aside class="panel" id="panel" aria-hidden="true">
@@ -63,6 +64,9 @@
     </label>
     <label class="switch">Animations
       <input type="checkbox" id="anim"><span class="track"><span class="knob"></span></span>
+    </label>
+    <label class="switch">Check for updates
+      <input type="checkbox" id="updates"><span class="track"><span class="knob"></span></span>
     </label>
     <details id="rawBox">
       <summary>Raw data</summary>
