@@ -4,7 +4,8 @@
 
 const BASE = 'https://claude.ai';
 const ALARM = 'refresh-usage';
-const DEFAULTS = { intervalMin: 1, notify: true, alertAt: [80, 95], badgeKey: 'five_hour' };
+const DEFAULTS = { intervalMin: 1, notify: true, alertAt: [80, 95], badgeKey: 'five_hour', updates: true };
+const VERSION_URL = 'https://raw.githubusercontent.com/shadowsnow124/pacemark/main/manifest.json';
 
 async function getSettings() {
   const { settings = {} } = await chrome.storage.local.get('settings');
@@ -140,6 +141,22 @@ async function maybeNotify(usage, orgId) {
   await chrome.storage.local.set({ sent });
 }
 
+// Once a day, read the version number in the public GitHub repo. Nothing is sent, and the popup
+// compares it with the installed version. After a failure, try again in an hour.
+async function checkUpdate() {
+  const { updates } = await getSettings();
+  if (!updates) return;
+  const { update = {} } = await chrome.storage.local.get('update');
+  if (Date.now() - (update.checkedAt || 0) < (update.failed ? 36e5 : 864e5)) return;
+  let latest = null;
+  try {
+    const res = await fetch(VERSION_URL, { credentials: 'omit', cache: 'no-store' });
+    const version = res.ok ? (await res.json()).version : null;
+    if (/^\d+(\.\d+)*$/.test(version)) latest = version;
+  } catch { /* offline or blocked */ }
+  await chrome.storage.local.set({ update: { latest: latest ?? update.latest ?? null, checkedAt: Date.now(), failed: !latest } });
+}
+
 async function ensureAlarm() {
   const { intervalMin } = await getSettings();
   await chrome.alarms.clear(ALARM);
@@ -148,7 +165,7 @@ async function ensureAlarm() {
 
 chrome.runtime.onInstalled.addListener(async () => { await ensureAlarm(); await refresh(); });
 chrome.runtime.onStartup.addListener(async () => { await ensureAlarm(); await refresh(); });
-chrome.alarms.onAlarm.addListener(async (a) => { if (a.name === ALARM) await refresh({ auto: true }); });
+chrome.alarms.onAlarm.addListener(async (a) => { if (a.name === ALARM) { await refresh({ auto: true }); await checkUpdate(); } });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
@@ -162,6 +179,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         const { state } = await chrome.storage.local.get('state');
         if (state?.usage && !state.error) await updateBadge(state.usage);
         sendResponse({ ok: true });
+        await checkUpdate();
       } else sendResponse({ ok: false, error: 'unknown message' });
     } catch (e) { sendResponse({ ok: false, error: e.message }); }
   })();

@@ -181,6 +181,24 @@ function render() {
   if ($('rawBox').open) renderRaw();
 }
 
+// Compares dotted versions as numbers, so 1.10 is newer than 1.9.
+function isNewer(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+async function renderUpdate() {
+  const { update } = await chrome.storage.local.get('update');
+  showUpdate(update?.latest);
+}
+function showUpdate(latest) {
+  $('latest').textContent = latest || '';
+  $('update').hidden = !$('updates').checked || !latest || !isNewer(latest, chrome.runtime.getManifest().version);
+}
+
 function renderRaw() {
   const flat = [];
   (function walk(o, p) { for (const [k, v] of Object.entries(o || {})) { const path = p ? p + '.' + k : k; if (v && typeof v === 'object' && Object.keys(v).length) walk(v, path); else flat.push([path, v]); } })(state?.usage, '');
@@ -193,6 +211,7 @@ async function loadSettings() {
   $('badgeKey').value = settings.badgeKey || 'five_hour';
   $('interval').value = String(settings.intervalMin ?? 1);
   $('notify').checked = settings.notify ?? true;
+  $('updates').checked = settings.updates ?? true;
   animOn = settings.anim ?? true;
   $('anim').checked = animOn;
   document.body.classList.toggle('no-anim', !animOn);
@@ -212,8 +231,9 @@ async function saveSettings() {
   intervalMin = Number($('interval').value) || 1;
   document.body.classList.toggle('no-anim', !animOn);
   await chrome.runtime.sendMessage({ type: 'setSettings', settings: {
-    badgeKey: $('badgeKey').value, intervalMin: Number($('interval').value), notify: $('notify').checked, anim: animOn,
+    badgeKey: $('badgeKey').value, intervalMin: Number($('interval').value), notify: $('notify').checked, anim: animOn, updates: $('updates').checked,
   } });
+  await renderUpdate();
 }
 
 async function refresh(auto = false) {
@@ -238,20 +258,25 @@ $('full').addEventListener('click', async () => { await chrome.tabs.create({ url
 $('gear').addEventListener('click', () => togglePanel(true));
 $('close').addEventListener('click', () => togglePanel(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') togglePanel(false); });
-['badgeKey', 'interval', 'notify', 'anim'].forEach(id => $(id).addEventListener('change', saveSettings));
+['badgeKey', 'interval', 'notify', 'anim', 'updates'].forEach(id => $(id).addEventListener('change', saveSettings));
 $('org').addEventListener('change', async () => {
   layoutSig = '';
   const r = await chrome.runtime.sendMessage({ type: 'setOrg', orgId: $('org').value });
   if (r?.state) { state = r.state; render(); }
 });
 $('rawBox').addEventListener('toggle', () => { if ($('rawBox').open) renderRaw(); });
-chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.state) { state = ch.state.newValue; render(); } });
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local') return;
+  if (ch.state) { state = ch.state.newValue; render(); }
+  if (ch.update) showUpdate(ch.update.newValue?.latest);
+});
 
 (async () => {
   const stored = await chrome.storage.local.get('state');
   state = stored.state || null;
   await loadSettings();
   render();
+  await renderUpdate();
   if (!state || Date.now() - (state.fetchedAt || 0) > 30e3) await refresh(true);
   setInterval(tick, 1000);
 })();
