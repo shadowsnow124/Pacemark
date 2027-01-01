@@ -17,7 +17,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (new URLSearchParams(location.search).has('full')) document.body.classList.add('full');
 
-let state = null, layoutSig = '', animOn = true;
+let state = null, layoutSig = '', orgSig = '', animOn = true, intervalMin = 1;
 const shown = {}; // last displayed numbers, for count-up
 
 const nameOf = k => NAMES[k]?.[0] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -25,10 +25,10 @@ const windowOf = k => NAMES[k]?.[1] ?? (/five|hour/.test(k) ? 5 * 3600e3 : /seve
 const level = u => u >= 90 ? 'var(--bad)' : u >= 70 ? 'var(--warn)' : 'var(--ok)';
 const isLimit = v => v && typeof v === 'object' && 'utilization' in v;
 function dur(ms) {
-  if (ms <= 0) return 'resetting…';
   const s = Math.floor(ms / 1e3), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
 }
+const countdown = (ms, prefix) => ms <= 0 ? 'resetting…' : prefix + dur(ms);
 const at = d => d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const atShort = d => d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : at(d);
 
@@ -42,7 +42,8 @@ function analyse(k, v, now = Date.now()) {
     const used = W - left;
     if (u >= 100) insight = ['Limit reached', 'var(--bad)'];
     else if (u === 0) insight = ['Unused', 'var(--muted)'];
-    else if (elapsed < 0.15) insight = ['Just started', 'var(--muted)'];
+    // Early on, small numbers say little about pace, but high ones already matter.
+    else if (elapsed < 0.15 && u < 25) insight = ['Just started', 'var(--muted)'];
     else {
       const to100 = (100 - u) / (u / used);
       insight = to100 < left ? [`Out ~${atShort(new Date(now + to100))}`, u >= 70 ? 'var(--bad)' : 'var(--warn)'] : ['Safe until reset', 'var(--ok)'];
@@ -142,20 +143,23 @@ function applyValues() {
 
 // every second: text only
 function tick() {
+  const stale = !state?.fetchedAt || Date.now() - state.fetchedAt > Math.max(180e3, intervalMin * 2.5 * 60e3);
+  $('live').classList.toggle('stale', stale || !!state?.error);
+  $('liveText').textContent = state?.error ? 'offline' : !state?.fetchedAt ? 'loading' : stale ? 'stale' : 'live';
   const usage = state?.usage; if (!usage) return;
   const now = Date.now();
   for (const g of document.querySelectorAll('.gauge')) {
-    const v = usage[g.dataset.k]; if (!v?.resets_at) continue;
-    g.querySelector('.cd').textContent = 'in ' + dur(new Date(v.resets_at) - now);
+    const v = usage[g.dataset.k];
+    g.querySelector('.cd').textContent = v?.resets_at ? countdown(new Date(v.resets_at) - now, 'in ') : '';
   }
   for (const el of document.querySelectorAll('.lim')) {
-    const v = usage[el.dataset.k]; if (!v?.resets_at) continue;
-    el.querySelector('.meta').textContent = `resets in ${dur(new Date(v.resets_at) - now)}`;
+    if (el.dataset.k === 'extra_usage') continue; // its line shows credits, not a countdown
+    const v = usage[el.dataset.k];
+    el.querySelector('.meta').textContent = v?.resets_at ? countdown(new Date(v.resets_at) - now, 'resets in ') : '';
   }
   if (state.fetchedAt) {
     const s = Math.round((now - state.fetchedAt) / 1e3);
     $('updated').textContent = `Updated ${s < 5 ? 'just now' : s < 60 ? s + 's ago' : Math.round(s / 60) + 'm ago'}`;
-    $('live').classList.toggle('stale', s > 180 || !!state.error);
   }
 }
 
@@ -165,7 +169,8 @@ function render() {
     err.hidden = false;
     err.innerHTML = esc(state.error.message) + (state.error.code !== 'other' ? ' <a href="https://claude.ai" target="_blank">Open claude.ai</a>' : '');
   } else err.hidden = true;
-  if (!state?.usage) return;
+  fillOrgs();
+  if (!state?.usage) { $('skeleton').hidden = !!state?.error; tick(); return; }
   const org = state.orgs?.find(o => o.uuid === state.orgId);
   const caps = (org?.capabilities || []).join(' ');
   const plan = /ultra/.test(caps) ? 'Ultra' : /max/.test(caps) ? 'Max' : /pro/.test(caps) ? 'Pro' : /enterprise/.test(caps) ? 'Enterprise' : /team|raven/.test(caps) ? 'Team' : '';
@@ -191,22 +196,30 @@ async function loadSettings() {
   animOn = settings.anim ?? true;
   $('anim').checked = animOn;
   document.body.classList.toggle('no-anim', !animOn);
+  intervalMin = Number($('interval').value) || 1;
+}
+// Called on every render, but only touches the menu when the accounts change, so an open menu isn't disturbed.
+function fillOrgs() {
   const orgs = state?.orgs || [];
+  const sig = JSON.stringify([orgs.map(o => [o.uuid, o.name]), state?.orgId, state?.error?.at]);
+  if (sig === orgSig) return;
+  orgSig = sig;
   $('org').innerHTML = orgs.map(o => `<option value="${esc(o.uuid)}">${esc(o.name || o.uuid)}</option>`).join('') || '<option>—</option>';
   if (state?.orgId) $('org').value = state.orgId;
 }
 async function saveSettings() {
   animOn = $('anim').checked;
+  intervalMin = Number($('interval').value) || 1;
   document.body.classList.toggle('no-anim', !animOn);
   await chrome.runtime.sendMessage({ type: 'setSettings', settings: {
     badgeKey: $('badgeKey').value, intervalMin: Number($('interval').value), notify: $('notify').checked, anim: animOn,
   } });
 }
 
-async function refresh() {
+async function refresh(auto = false) {
   $('refresh').classList.add('spin');
   try {
-    const r = await chrome.runtime.sendMessage({ type: 'refresh' });
+    const r = await chrome.runtime.sendMessage({ type: 'refresh', auto });
     if (r?.state) state = r.state;
   } catch (e) { state = { ...(state || {}), error: { message: e.message, code: 'other' } }; }
   $('refresh').classList.remove('spin');
@@ -220,7 +233,7 @@ function togglePanel(open) {
   $('panel').setAttribute('aria-hidden', String(!open));
 }
 
-$('refresh').addEventListener('click', refresh);
+$('refresh').addEventListener('click', () => refresh());
 $('full').addEventListener('click', async () => { await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1') }); window.close(); });
 $('gear').addEventListener('click', () => togglePanel(true));
 $('close').addEventListener('click', () => togglePanel(false));
@@ -239,6 +252,6 @@ chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.
   state = stored.state || null;
   await loadSettings();
   render();
-  if (!state || Date.now() - (state.fetchedAt || 0) > 30e3) await refresh();
+  if (!state || Date.now() - (state.fetchedAt || 0) > 30e3) await refresh(true);
   setInterval(tick, 1000);
 })();
